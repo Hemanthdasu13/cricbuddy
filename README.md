@@ -1,45 +1,50 @@
 # CricBuddy
 
-**A cricket companion that sits alongside a live match and tells the fan what to watch for, before it happens.**
+**A cricket companion that follows a live match and tells the fan which matchup to watch, with the evidence behind the call.**
 
-Status: in development. A personal project by Hemanth Dasu. The source code is private; I am happy to walk through it in an interview.
+Built and live. A personal project by Hemanth Dasu. The source code is private; I am happy to walk through it in an interview.
 
 ## The problem
 
-Many people would like to enjoy cricket, but without context it looks like the same thing again and again. The interest lies in details most viewers never see: this batter scores freely off pace but gets stuck against off-spin; that bowler beats left-handers by angling the ball across them. Experts carry this in their heads. Most fans do not.
+Many people would like to enjoy cricket, but without context it looks like the same thing again and again. The interest lies in details most viewers never see: this batter scores freely off pace but gets stuck against off-spin, that bowler beats left-handers by angling the ball across them. Experts carry this in their heads. Most fans do not.
 
-## The idea
+## What it does
 
-CricBuddy does the remembering for the fan. When a matchup comes up that history has something to say about, it says so in plain language:
+- Follows selected international matches live: the score, an over-by-over view and a "this over" panel.
+- Gives a pre-toss call and judges it against the first eight overs.
+- Shows the bowler-against-batter matchups in play, with the record by bowling type and the sample size behind it.
+- Answers suggested match questions from its own evidence. Where the evidence does not cover a question, it says so.
+- Player and team profiles, bowling plans, and a feedback form.
 
-> **Watch this over.** An off-spinner is coming on, and this batter has struggled against off-spin in the middle overs. Expect him to slow down, or to take a risk.
->
-> *(An illustration of the intended output, not a computed result.)*
+## A worked example of the sample-size rule
 
-Then the over plays out, and the fan has a reason to watch each ball closely. The fan can also ask questions, such as "Is bringing on the leg-spinner a good idea here?", and get an answer with the evidence behind it.
+Ishan Kishan, IPL 2021 to 2026, overs 7 to 15: a strike rate of 98 against off-break bowling over 125 balls, against about 147 overall. He was dismissed four times in that sample. That is enough to say he slows down against off-spin and not enough to say he gets out to it, so that is what the call says.
 
-## Design rules
+## How it is built
 
-- **Code does the maths, the model does the talking.** Every number comes from deterministic Python over the data. A language model only turns that evidence into conversation.
-- **A call is a probability, not a promise.** Each one carries its sample size, and thin evidence is said to be thin.
-- **Calls are checked.** Each call is logged and compared with what happened.
-- **For fans, not punters.** It is an engagement and explanation product, not a betting tool.
+**Calculation and language are separate.** Python computes every figure. The language model (Claude API) receives the evidence in its prompt and may only restate it. It is instructed to give the sample size with every number, to treat one batter against one bowler as history rather than a forecast, and to say what it would need when the evidence does not cover the question. The endpoint caps input length and is rate-limited.
 
-## Where it stands
+**Small samples are handled in the maths.** A batter is compared with other batters in the same situation, not with a raw average. Estimates built from thin groups are pulled towards a broader figure in proportion to sample size, and anything under a minimum sample is labelled. A dismissal is only called a pattern if it recurs more often than it does for comparable batters and clears a significance bar. Otherwise it is a one-off.
 
-| Part | Status |
-|---|---|
-| Ball-by-ball data layer (37,512 deliveries from 120 internationals) | Built |
-| Matchup analysis by bowler type and phase of the innings | In development |
-| Live match prompts and conversation | In development |
+**Format matters.** A Test question uses Test evidence. Limited-overs habits are not carried over.
+
+**No look-ahead.** Models are fitted on earlier seasons and scored on later ones against a plain baseline, and a model that does not clear it does not drive a call. Past matches are replayed over by over, and each call sees only the deliveries before it. Calls with too little evidence are counted as insufficient, not as hits or misses. Calls for a match are written down with a timestamp before play, graded afterwards and never edited.
+
+**Live data is checked before it is trusted.** If the live score and the ball-level data disagree, the app says so and withholds the call. A health endpoint reports each watched match as ok, degraded or down.
+
+**Tested.** Automated tests cover the calculations, the match-state rules and how evidence is presented. They run on every push in GitHub Actions.
+
+## What it is not
+
+Not a betting tool. A call is a probability with its sample size, and thin evidence is said to be thin.
 
 ## Why the method travels
 
-The core question is the same one a bank or a retailer asks about customers: given what we know about this segment, how will it respond to this offer, and how sure are we? CricBuddy answers it for batters and bowlers.
+The core question is one a bank asks every day: from this customer's history, how likely are they to respond to this offer, and how sure are we? CricBuddy asks it about a batter and a bowler. The steps are the same: collect the history, find the patterns that hold up, make a call, then check it against what happened. Cricket is the test domain because the data is rich, public and changes ball by ball.
 
 ## Built with
 
-Python, REST APIs, the Claude API and agentic workflows, Vercel.
+Python, REST APIs, the Claude API, GitHub Actions, Vercel serverless functions. Ball-by-ball data layer: 37,512 deliveries from 120 internationals, from publicly available sources.
 
 ---
 
